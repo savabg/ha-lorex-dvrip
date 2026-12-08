@@ -1,0 +1,46 @@
+save_zone:
+  target:
+    entity:
+      integration: lorex_dvrip
+      domain: select
+  fields:
+    name:
+      required: true
+      example: Right Side
+      selector:
+        text:
+delete_zone:
+  target:
+    entity:
+      integration: lorex_dvrip
+      domain: select
+  fields:
+    name:
+      required: true
+      example: Right Side
+      selector:
+        text:
+move_to:
+  target:
+    entity:
+      integration: lorex_dvrip
+      domain: select
+  fields:
+    x:
+      required: true
+      example: 0.3
+      selector:
+        number:
+          min: -1
+          max: 1
+          step: 0.001
+          mode: box
+    y:
+      required: true
+      example: -0.1367
+      selector:
+        number:
+          min: -1
+          max: 1
+          step: 0.001
+          mode: box

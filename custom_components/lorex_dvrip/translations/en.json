@@ -1,0 +1,122 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Add a Lorex camera (DVRIP)",
+        "description": "Use the camera's own admin login (the one ConfigTool or the Lorex app asks for). Each wrong password counts: after a few, the camera locks the account, including RTSP, for about 30 minutes.",
+        "data": {
+          "host": "Host",
+          "port": "DVRIP (TCP) port",
+          "username": "Username",
+          "password": "Password"
+        },
+        "data_description": {
+          "port": "35000 on Lorex Wi-Fi pan/tilt cameras, 37777 on most Dahua devices."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Re-enter the camera login",
+        "description": "The camera at {host} rejected the stored login. Home Assistant stopped trying, to avoid locking the account.",
+        "data": {
+          "username": "Username",
+          "password": "Password"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Login rejected: wrong username/password, or the account is locked after earlier failures (wait about 30 minutes).",
+      "cannot_connect": "No DVRIP answer. Check the IP and port, and that Home Assistant can reach the camera on that TCP port."
+    },
+    "abort": {
+      "already_configured": "This camera is already set up.",
+      "reauth_successful": "Login updated.",
+      "wrong_camera": "That login belongs to a different camera."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Pan/tilt",
+        "data": {
+          "step": "Step per arrow press (-1..1 range; 0.05 is about 1/7 of the frame)"
+        }
+      }
+    }
+  },
+  "entity": {
+    "switch": {
+      "privacy": {
+        "name": "Privacy mode"
+      }
+    },
+    "button": {
+      "pan_left": {
+        "name": "Pan left"
+      },
+      "pan_right": {
+        "name": "Pan right"
+      },
+      "tilt_up": {
+        "name": "Tilt up"
+      },
+      "tilt_down": {
+        "name": "Tilt down"
+      },
+      "home": {
+        "name": "Home view"
+      },
+      "resync": {
+        "name": "Resync position"
+      }
+    },
+    "number": {
+      "pan": {
+        "name": "Pan position"
+      },
+      "tilt": {
+        "name": "Tilt position"
+      }
+    },
+    "select": {
+      "zone": {
+        "name": "Zone"
+      }
+    }
+  },
+  "services": {
+    "save_zone": {
+      "name": "Save zone",
+      "description": "Save the current view as a named zone.",
+      "fields": {
+        "name": {
+          "name": "Name",
+          "description": "Zone name (an existing zone is overwritten)."
+        }
+      }
+    },
+    "delete_zone": {
+      "name": "Delete zone",
+      "description": "Delete a named zone.",
+      "fields": {
+        "name": {
+          "name": "Name",
+          "description": "Zone to delete."
+        }
+      }
+    },
+    "move_to": {
+      "name": "Move to position",
+      "description": "Pan/tilt to an exact position (+x right, +y up).",
+      "fields": {
+        "x": {
+          "name": "Pan (x)",
+          "description": "-1 to 1."
+        },
+        "y": {
+          "name": "Tilt (y)",
+          "description": "-1 to 1."
+        }
+      }
+    }
+  }
+}
