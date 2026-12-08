@@ -140,3 +140,76 @@ async def test_zones_persist(hass: HomeAssistant, cam, hass_storage) -> None:
     await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
     assert "Desk" in hass.states.get(f"select.{DEV}_zone").attributes["options"]
+
+
+async def test_settings(hass: HomeAssistant, cam) -> None:
+    await _setup(hass, cam)
+    assert hass.states.get(f"switch.{DEV}_motion_detection").state == "on"
+    assert hass.states.get(f"switch.{DEV}_flip_image").state == "on"
+    assert float(hass.states.get(f"number.{DEV}_motion_sensitivity").state) == 3
+    assert hass.states.get(f"select.{DEV}_person_detection_sensitivity").state == "high"
+    assert hass.states.get(f"select.{DEV}_day_night_mode").state == "auto"
+
+    await hass.services.async_call("switch", "turn_off", {"entity_id": f"switch.{DEV}_person_detection"}, blocking=True)
+    assert cam.config["SmartMotionDetect"] == {"Enable": False, "Sensitivity": "High",
+                                               "ObjectTypes": {"Human": True, "Vehicle": False}}  # rest kept
+    await hass.services.async_call("switch", "turn_off", {"entity_id": f"switch.{DEV}_mirror_image"}, blocking=True)
+    assert cam.config["VideoImageControl"]["Mirror"] is False and cam.config["VideoImageControl"]["Flip"] is True
+    await hass.services.async_call("number", "set_value",
+                                   {"entity_id": f"number.{DEV}_motion_sensitivity", "value": 5}, blocking=True)
+    assert cam.config["MotionDetect"]["Level"] == 5 and cam.config["MotionDetect"]["EventHandler"] == {"RecordEnable": True}
+    await hass.services.async_call("select", "select_option",
+                                   {"entity_id": f"select.{DEV}_day_night_mode", "option": "color"}, blocking=True)
+    assert [p["Mode"] for p in cam.config["VideoInDayNight"]] == ["Color"] * 3
+    assert hass.states.get(f"select.{DEV}_day_night_mode").state == "color"
+    assert hass.states.get(f"switch.{DEV}_privacy_mode").state == "off"  # privacy state kept
+
+
+async def test_missing_sections_are_skipped(hass: HomeAssistant, cam) -> None:
+    del cam.config["VideoInDayNight"]
+    del cam.config["SmartMotionDetect"]
+    await _setup(hass, cam)
+    assert hass.states.get(f"select.{DEV}_day_night_mode") is None
+    assert hass.states.get(f"switch.{DEV}_person_detection") is None
+    assert hass.states.get(f"switch.{DEV}_motion_detection").state == "on"
+
+
+async def test_events(hass: HomeAssistant, cam) -> None:
+    await _setup(hass, cam)
+    motion, person = f"binary_sensor.{DEV}_motion", f"binary_sensor.{DEV}_person_detected"
+    assert hass.states.get(motion).state == "off" and hass.states.get(person).state == "off"
+    await cam.push_event("SmartMotionHuman", "Start")
+    await hass.async_block_till_done()
+    assert hass.states.get(motion).state == "on" and hass.states.get(person).state == "on"
+    await cam.push_event("SmartMotionHuman", "Stop")
+    await hass.async_block_till_done()
+    assert hass.states.get(motion).state == "off" and hass.states.get(person).state == "off"
+    await cam.push_event("VideoMotion", "Start")
+    await cam.push_event("AudioMutation", "Start")  # ignored
+    await hass.async_block_till_done()
+    assert hass.states.get(motion).state == "on" and hass.states.get(person).state == "off"
+
+
+async def test_event_auto_off_without_stop(hass: HomeAssistant, cam) -> None:
+    from datetime import timedelta
+    from homeassistant.util import dt as dt_util
+    from pytest_homeassistant_custom_component.common import async_fire_time_changed
+    await _setup(hass, cam)
+    await cam.push_event("SmartMotionHuman", "Start")
+    await hass.async_block_till_done()
+    assert hass.states.get(f"binary_sensor.{DEV}_person_detected").state == "on"
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=125))
+    await hass.async_block_till_done()
+    assert hass.states.get(f"binary_sensor.{DEV}_person_detected").state == "off"
+
+
+async def test_events_resubscribe_after_reconnect(hass: HomeAssistant, cam) -> None:
+    entry = await _setup(hass, cam)
+    cam.drop_all()
+    await hass.async_block_till_done()
+    await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+    assert cam.logins == 2 and len(cam.subscribers) == 1
+    await cam.push_event("SmartMotionHuman", "Start")
+    await hass.async_block_till_done()
+    assert hass.states.get(f"binary_sensor.{DEV}_person_detected").state == "on"

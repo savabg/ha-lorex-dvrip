@@ -47,6 +47,18 @@
     "switch": {
       "privacy": {
         "name": "Privacy mode"
+      },
+      "motion_detection": {
+        "name": "Motion detection"
+      },
+      "person_detection": {
+        "name": "Person detection"
+      },
+      "mirror": {
+        "name": "Mirror image"
+      },
+      "flip": {
+        "name": "Flip image"
       }
     },
     "button": {
@@ -75,11 +87,38 @@
       },
       "tilt": {
         "name": "Tilt position"
+      },
+      "motion_sensitivity": {
+        "name": "Motion sensitivity"
       }
     },
     "select": {
       "zone": {
         "name": "Zone"
+      },
+      "person_sensitivity": {
+        "name": "Person detection sensitivity",
+        "state": {
+          "low": "Low",
+          "middle": "Medium",
+          "high": "High"
+        }
+      },
+      "day_night": {
+        "name": "Day/night mode",
+        "state": {
+          "auto": "Auto",
+          "color": "Always color",
+          "black_white": "Always black & white"
+        }
+      }
+    },
+    "binary_sensor": {
+      "motion": {
+        "name": "Motion"
+      },
+      "person": {
+        "name": "Person detected"
       }
     }
   },

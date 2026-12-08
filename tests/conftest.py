@@ -24,7 +24,14 @@ class FakeCamera:
         self.moves: list[list[float]] = []
         self.logins = self.bad_logins = self.keepalives = 0
         self.calls: list[str] = []
+        self.config = {
+            "MotionDetect": {"Enable": True, "Level": 3, "EventHandler": {"RecordEnable": True}},
+            "SmartMotionDetect": {"Enable": True, "Sensitivity": "High", "ObjectTypes": {"Human": True, "Vehicle": False}},
+            "VideoImageControl": {"Mirror": True, "Flip": True, "Freeze": False, "Rotate90": 0, "Stable": 0},
+            "VideoInDayNight": [{"Delay": 6, "Mode": "Brightness", "Sensitivity": 2, "Type": "Mechanism"} for _ in range(3)],
+        }
         self.writers: list[asyncio.StreamWriter] = []
+        self.subscribers: dict[asyncio.StreamWriter, tuple[int, int]] = {}  # writer -> (attach id, session)
         self.server: asyncio.base_events.Server | None = None
         self.port = 0
 
@@ -42,6 +49,22 @@ class FakeCamera:
         for w in self.writers:
             w.close()
         self.writers.clear()
+        self.subscribers.clear()
+
+    async def push_event(self, code: str, action: str) -> None:
+        """Send client.notifyEventStream to every subscribed session (like the W462AQC)."""
+        for w, (attach_id, session) in list(self.subscribers.items()):
+            msg = {"id": attach_id, "method": "client.notifyEventStream", "session": session,
+                   "params": {"SID": 1, "eventList": [{"Code": code, "Action": action, "Index": 0,
+                                                       "Data": {"Name": "IPC"}}]}}
+            data = (json.dumps(msg) + "\n\0").encode()
+            hdr = bytearray(32)
+            hdr[0], hdr[3] = 0xF6, 0x78
+            struct.pack_into("<I", hdr, 4, len(data))
+            struct.pack_into("<I", hdr, 16, len(data))
+            w.write(bytes(hdr) + data)
+            await w.drain()
+        await asyncio.sleep(0.05)
 
     @staticmethod
     async def _read(reader):
@@ -81,6 +104,8 @@ class FakeCamera:
                     continue
                 msg = json.loads(body.rstrip(b"\0\n").decode())
                 assert msg["session"] == session
+                if msg["method"] == "eventManager.attach":
+                    self.subscribers[writer] = (msg["id"], session)
                 reply = {"id": msg["id"], "session": session, **self._dispatch(msg)}
                 data = (json.dumps(reply) + "\n\0").encode()
                 rh = bytearray(32)
@@ -107,6 +132,8 @@ class FakeCamera:
             return ok({"version": {"Version": "2.800.020000000.11.R"}})
         if m == "magicBox.getProductDefinition":
             return ok({"definition": "Lorex"})
+        if m == "eventManager.attach":
+            return ok({"SID": 1})
         if m in ("global.keepAlive", "global.logout"):
             return ok({"timeout": 60})
         if m == "configManager.getConfig" and prm.get("name") == "LeLensMask":
@@ -118,6 +145,11 @@ class FakeCamera:
             if not on and self.privacy:
                 self.position = self.last_position[:2]
             self.privacy = on
+            return ok()
+        if m == "configManager.getConfig" and prm.get("name") in self.config:
+            return ok({"table": json.loads(json.dumps(self.config[prm["name"]]))})
+        if m == "configManager.setConfig" and prm.get("name") in self.config:
+            self.config[prm["name"]] = prm["table"]
             return ok()
         if m == "ptz.factory.instance":
             return {"result": 77, "params": None}

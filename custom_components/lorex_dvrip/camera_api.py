@@ -11,9 +11,16 @@ Tested on a Lorex W462AQC (Wi-Fi pan/tilt indoor camera, firmware 2.800, DVRIP o
 """
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
+from typing import Any
 
 from .dvrip import DVRIPClient
+
+# Per-channel config sections exposed as settings (each optional: skipped if the
+# camera doesn't have it). setConfig replaces a whole section, so always
+# read-modify-write.
+SETTINGS_SECTIONS = ("MotionDetect", "SmartMotionDetect", "VideoImageControl", "VideoInDayNight")
 
 
 @dataclass
@@ -45,18 +52,23 @@ class LorexCamera:
             vendor = "Lorex"
         return DeviceInfo(serial=sn, model=model, firmware=ver.get("Version", ""), vendor=vendor)
 
-    async def lens_mask(self) -> dict:
-        r = await self.client.call("configManager.getConfig", {"name": "LeLensMask", "channel": 0})
+    async def get_config(self, name: str) -> Any:
+        r = await self.client.call("configManager.getConfig", {"name": name, "channel": 0})
         return r["params"]["table"]
+
+    async def update_config(self, name: str, mutate: Callable[[Any], None]) -> Any:
+        """Read a section, let mutate() change it in place, write it back, return the new value."""
+        table = await self.get_config(name)
+        mutate(table)
+        await self.client.call("configManager.setConfig", {"name": name, "table": table, "channel": 0})
+        return await self.get_config(name)
+
+    async def lens_mask(self) -> dict:
+        return await self.get_config("LeLensMask")
 
     async def set_privacy(self, on: bool) -> dict:
         """Switch privacy mode; returns the new LeLensMask table."""
-        table = await self.lens_mask()
-        table["Enable"] = bool(on)
-        await self.client.call(
-            "configManager.setConfig", {"name": "LeLensMask", "table": table, "channel": 0}
-        )
-        return await self.lens_mask()
+        return await self.update_config("LeLensMask", lambda t: t.__setitem__("Enable", bool(on)))
 
     async def _ptz(self) -> int:
         # the PTZ object id belongs to the login session

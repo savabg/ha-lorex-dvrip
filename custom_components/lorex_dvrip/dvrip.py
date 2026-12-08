@@ -30,6 +30,7 @@ import hashlib
 import json
 import logging
 import struct
+from collections.abc import Callable
 from typing import Any
 
 _LOGGER = logging.getLogger(__name__)
@@ -104,6 +105,10 @@ class DVRIPClient:
         self._pending: dict[int, asyncio.Future] = {}
         self._write_lock = asyncio.Lock()
         self._pong: asyncio.Future | None = None
+        # called with each notification's params, e.g. client.notifyEventStream
+        self.on_notify: Callable[[str, dict], None] | None = None
+        # called when an established session ends unexpectedly
+        self.on_disconnect: Callable[[], None] | None = None
 
     @property
     def connected(self) -> bool:
@@ -161,11 +166,20 @@ class DVRIPClient:
                     reply = json.loads(body.rstrip(b"\0\n ").decode())
                 except ValueError:
                     continue
+                if "method" in reply:  # camera-initiated (events); id = the attach call's id
+                    if self.on_notify is not None:
+                        try:
+                            self.on_notify(reply["method"], reply.get("params") or {})
+                        except Exception:  # noqa: BLE001
+                            _LOGGER.exception("DVRIP %s: notification handler failed", self.host)
+                    continue
                 fut = self._pending.pop(reply.get("id"), None)
                 if fut is not None and not fut.done():
                     fut.set_result(reply)
         except (OSError, asyncio.IncompleteReadError) as err:
             _LOGGER.debug("DVRIP %s: connection closed: %r", self.host, err)
+            if self.on_disconnect is not None:
+                asyncio.get_running_loop().call_soon(self.on_disconnect)
         finally:
             for fut in self._pending.values():
                 if not fut.done():

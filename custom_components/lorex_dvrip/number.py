@@ -7,12 +7,14 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .coordinator import LorexConfigEntry, LorexCoordinator
 from .entity import LorexEntity
+from .settings import NUMBERS, SettingNumber, supported
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: LorexConfigEntry,
                             async_add_entities: AddConfigEntryEntitiesCallback) -> None:
     c = entry.runtime_data
-    async_add_entities([PositionNumber(c, "pan", 0), PositionNumber(c, "tilt", 1)])
+    async_add_entities([PositionNumber(c, "pan", 0), PositionNumber(c, "tilt", 1),
+                        *(SettingNumber(c, d) for d in supported(c, NUMBERS))])
 
 
 class PositionNumber(LorexEntity, NumberEntity):

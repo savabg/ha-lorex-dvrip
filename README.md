@@ -10,11 +10,17 @@ Control Lorex / Dahua cameras over **DVRIP**, the binary TCP protocol that Dahua
 | Select **Zone** | Your saved views; picking one moves the camera there |
 | Numbers **Pan position / Tilt position** | Exact position, −1…1 (+x right, +y up) |
 | Button **Resync position** | Re-reads the real position after the camera was moved from the Lorex app (about 10 s of no video) |
+| Binary sensors **Motion / Person detected** | Pushed by the camera as they happen (no polling) |
+| Switches **Motion detection / Person detection** | Turn the camera's detections on or off |
+| Number **Motion sensitivity** (1–6), select **Person detection sensitivity** | Detection tuning |
+| Switches **Mirror image / Flip image**, select **Day/night mode** | Image settings (Auto, Always color, Always black & white) |
 
 Services, which target the Zone select entity:
 - `lorex_dvrip.save_zone` (`name`): saves the current view as a zone.
 - `lorex_dvrip.delete_zone` (`name`): deletes a zone.
 - `lorex_dvrip.move_to` (`x`, `y`): pans/tilts to an exact position.
+
+Settings entities sit in the device's *Configuration* section. A setting the camera doesn't have is skipped, so other models get only what they support.
 
 All of these work with the HomeKit Bridge too. Buttons show up as momentary switches, and the zone select as a set of switches.
 
@@ -41,6 +47,14 @@ To add a zone: aim the camera with the buttons, then call `lorex_dvrip.save_zone
 
 On the W462AQC, the useful pan range is about −0.4…0.4. Near ±1 the camera faces the walls behind it. A step of 0.27 is about ¾ of the frame width.
 
+## Events
+
+The integration subscribes with `eventManager.attach {"codes": ["All"]}` on its persistent session. The camera then pushes `client.notifyEventStream` messages, for example `{"Code": "SmartMotionHuman", "Action": "Start"}` and later `"Stop"`.
+- **Person detected** is on between `SmartMotionHuman` Start and Stop.
+- **Motion** is on while any detection is active (`VideoMotion`, `SmartMotionHuman` or `SmartMotionVehicle`). With person detection on, the W462AQC sends only person events, never plain `VideoMotion`.
+- If a Stop never arrives, a sensor clears itself after 2 minutes.
+- After a reconnect, the integration subscribes again.
+
 ## Protocol notes
 
 - **Login** is two steps, 32-byte headers: `a0` → `b0` challenge (`Realm`, `Random`), then `user&&H1H2`.
@@ -48,7 +62,10 @@ On the W462AQC, the useful pan range is about −0.4…0.4. Near ±1 the camera 
   - H2 = MD5(user:random:dahua8(pass)), where dahua8 is Dahua's legacy 8-character hash.
 - **JSON-RPC** goes in `f6` packets: `{"id", "method", "params", "session"[, "object"]}`.
 - **Keepalive:** the session ends **60 s after login** unless the client sends the binary keepalive, a 32-byte header that is all zeros except byte 0 = `a1`. The camera answers `b1`. JSON calls, including `global.keepAlive`, don't extend the session. The integration sends `a1` every 20 s and keeps one session open.
-- **Privacy:** `configManager.getConfig/setConfig` on `LeLensMask` with `"channel": 0`.
+- **Settings:** `configManager.getConfig/setConfig` with `"channel": 0`.
+  - Privacy is `LeLensMask.Enable`. Detection is `MotionDetect` (`Enable`, `Level` 1–6) and `SmartMotionDetect` (`Enable`, `Sensitivity`).
+  - Image is `VideoImageControl` (`Mirror`, `Flip`) and `VideoInDayNight[*].Mode` (`Brightness`, `Color`, `BlackWhite`).
+  - `setConfig` replaces a whole section, so the integration always reads, changes one field, then writes.
 - **PTZ:**
   - `ptz.factory.instance {"channel": 0}` returns an object id.
   - `ptz.moveAbsolutely {"position": [x, y, 0], "speed": [1, 1, 1]}` moves the camera.

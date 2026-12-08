@@ -10,6 +10,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .coordinator import LorexConfigEntry
 from .entity import LorexEntity
+from .settings import SELECTS, SettingSelect, supported
 
 SERVICE_SAVE_ZONE = "save_zone"
 SERVICE_DELETE_ZONE = "delete_zone"
@@ -18,7 +19,8 @@ SERVICE_MOVE_TO = "move_to"
 
 async def async_setup_entry(hass: HomeAssistant, entry: LorexConfigEntry,
                             async_add_entities: AddConfigEntryEntitiesCallback) -> None:
-    async_add_entities([ZoneSelect(entry.runtime_data, "zone")])
+    c = entry.runtime_data
+    async_add_entities([ZoneSelect(c, "zone"), *(SettingSelect(c, d) for d in supported(c, SELECTS))])
     platform = entity_platform.async_get_current_platform()
     platform.async_register_entity_service(
         SERVICE_SAVE_ZONE, {vol.Required("name"): cv.string}, "async_save_zone")

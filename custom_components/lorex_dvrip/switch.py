@@ -9,11 +9,14 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .coordinator import LorexConfigEntry
 from .entity import LorexEntity
+from .settings import SWITCHES, SettingSwitch, supported
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: LorexConfigEntry,
                             async_add_entities: AddConfigEntryEntitiesCallback) -> None:
-    async_add_entities([PrivacySwitch(entry.runtime_data, "privacy")])
+    c = entry.runtime_data
+    async_add_entities([PrivacySwitch(c, "privacy"),
+                        *(SettingSwitch(c, d) for d in supported(c, SWITCHES))])
 
 
 class PrivacySwitch(LorexEntity, SwitchEntity):
