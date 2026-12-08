@@ -79,6 +79,12 @@
       },
       "resync": {
         "name": "Resync position"
+      },
+      "save_zone": {
+        "name": "Save zone"
+      },
+      "delete_zone": {
+        "name": "Delete zone"
       }
     },
     "number": {
@@ -119,6 +125,11 @@
       },
       "person": {
         "name": "Person detected"
+      }
+    },
+    "text": {
+      "zone_name": {
+        "name": "Zone name"
       }
     }
   },

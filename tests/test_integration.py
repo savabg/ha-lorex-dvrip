@@ -213,3 +213,36 @@ async def test_events_resubscribe_after_reconnect(hass: HomeAssistant, cam) -> N
     await cam.push_event("SmartMotionHuman", "Start")
     await hass.async_block_till_done()
     assert hass.states.get(f"binary_sensor.{DEV}_person_detected").state == "on"
+
+
+async def test_zone_editing_from_dashboard(hass: HomeAssistant, cam) -> None:
+    await _setup(hass, cam)
+    zone, name = f"select.{DEV}_zone", f"text.{DEV}_zone_name"
+    await _press(hass, "pan_right")
+    await hass.services.async_call("text", "set_value", {"entity_id": name, "value": " Cat tree "}, blocking=True)
+    assert hass.states.get(name).state == "Cat tree"
+    await _press(hass, "save_zone")
+    st = hass.states.get(zone)
+    assert st.attributes["options"] == ["Home", "Cat tree"] and st.state == "Cat tree"
+
+    # same name again = update that zone
+    await _press(hass, "tilt_up")
+    await _press(hass, "save_zone")
+    await _press(hass, "home_view")
+    await hass.services.async_call("select", "select_option", {"entity_id": zone, "option": "Cat tree"}, blocking=True)
+    assert cam.moves[-1] == [0.0767, -0.0867]
+
+    await _press(hass, "delete_zone")
+    assert hass.states.get(zone).attributes["options"] == ["Home"]
+
+    import pytest
+    from homeassistant.exceptions import HomeAssistantError
+    await _press(hass, "home_view")
+    with pytest.raises(HomeAssistantError, match="Home can't be deleted"):
+        await _press(hass, "delete_zone")
+    await _press(hass, "pan_left")
+    with pytest.raises(HomeAssistantError, match="isn't at a saved zone"):
+        await _press(hass, "delete_zone")
+    await hass.services.async_call("text", "set_value", {"entity_id": name, "value": ""}, blocking=True)
+    with pytest.raises(HomeAssistantError, match="Type a name"):
+        await _press(hass, "save_zone")

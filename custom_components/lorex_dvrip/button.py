@@ -28,6 +28,8 @@ BUTTONS = (
     LorexButtonDescription(key="home", press=lambda c: c.async_goto_zone(HOME_ZONE)),
     LorexButtonDescription(key="resync", entity_category=EntityCategory.CONFIG,
                            press=lambda c: c.async_resync()),
+    LorexButtonDescription(key="save_zone", press=lambda c: c.async_save_named_zone()),
+    LorexButtonDescription(key="delete_zone", press=lambda c: c.async_delete_current_zone()),
 )
 
 

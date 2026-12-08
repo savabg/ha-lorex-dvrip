@@ -8,6 +8,8 @@ Control Lorex / Dahua cameras over **DVRIP**, the binary TCP protocol that Dahua
 | Buttons **Pan left / Pan right / Tilt up / Tilt down** | Step the view; step size set in the options (default 0.05) |
 | Button **Home view** | Go to the zone named *Home* |
 | Select **Zone** | Your saved views; picking one moves the camera there |
+| Text **Zone name** + button **Save zone** | Save the current view under that name (an existing name is updated) |
+| Button **Delete zone** | Delete the zone the camera is at (pick it in *Zone* first); *Home* is protected |
 | Numbers **Pan position / Tilt position** | Exact position, −1…1 (+x right, +y up) |
 | Button **Resync position** | Re-reads the real position after the camera was moved from the Lorex app (about 10 s of no video) |
 | Binary sensors **Motion / Person detected** | Pushed by the camera as they happen (no polling) |
@@ -43,7 +45,7 @@ The camera can't report where it is pointing, so the integration tracks the posi
 - **Moves from the Lorex app** aren't seen. Press **Resync position** afterwards. It switches privacy mode on and off: the camera stores its real position when privacy goes on and returns there when it goes off.
 - **First setup** starts from that stored position, which also becomes the *Home* zone.
 
-To add a zone: aim the camera with the buttons, then call `lorex_dvrip.save_zone` with a name.
+To add or update a zone from a dashboard: aim the camera with the buttons, type a name in **Zone name**, then press **Save zone**. The `lorex_dvrip.save_zone` action does the same from scripts.
 
 On the W462AQC, the useful pan range is about −0.4…0.4. Near ±1 the camera faces the walls behind it. A step of 0.27 is about ¾ of the frame width.
 

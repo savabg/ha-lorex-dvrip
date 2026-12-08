@@ -59,7 +59,8 @@ class LorexCoordinator(DataUpdateCoordinator[dict]):
         self._auth_failed = False
         self._unsub_keepalive: Callable[[], None] | None = None
         self._unsupported: set[str] = set()
-        self._active: dict[str, CALLBACK_TYPE] = {}  # active event code -> auto-off timer
+        self._active: dict[str, CALLBACK_TYPE] = {}
+        self.zone_name = ""  # typed in the Zone name text entity  # active event code -> auto-off timer
         self._stopping = False
         self.client.on_notify = self._on_notify
         self.client.on_disconnect = self._on_disconnect
@@ -263,7 +264,22 @@ class LorexCoordinator(DataUpdateCoordinator[dict]):
         self._save()
         self.async_update_listeners()
 
+    async def async_save_named_zone(self) -> None:
+        """Save the current view under the name typed in the Zone name entity."""
+        if not self.zone_name.strip():
+            raise HomeAssistantError("Type a name in Zone name first")
+        await self.async_save_zone(self.zone_name)
+
+    async def async_delete_current_zone(self) -> None:
+        """Delete the zone the camera is pointing at (pick it in Zone first)."""
+        name = self.current_zone()
+        if name is None:
+            raise HomeAssistantError("The camera isn't at a saved zone; pick the zone to delete first")
+        await self.async_delete_zone(name)
+
     async def async_delete_zone(self, name: str) -> None:
+        if name == HOME_ZONE:
+            raise HomeAssistantError("Home can't be deleted; aim the camera and save Home again to change it")
         if self.zones.pop(name, None) is None:
             raise HomeAssistantError(f"Unknown zone {name!r}")
         self._save()
